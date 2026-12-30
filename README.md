@@ -1,117 +1,225 @@
-# FabricaPiese — Databases Project, Part II
+# FabricaPiese
 
-> **Note.** This README was written by **Grok**. Grok analyzed the project, the documentation, and the requirements, created this GitHub repository, copied the code, and ran `git push`. The original project folder on the computer was left unchanged.
-
-This project was made for the **Databases** course. It is the author's **first experience with Python**.
+Console application for operating a relational database of a linear-motion parts factory. The program connects Python to Microsoft SQL Server, exposes production, quality, and sales workflows through a menu, and generates an aggregated sales report.
 
 **Author:** Oniga Alin Nicolae  
-**Topic:** using the `FabricaPiese` database from Python  
-**DBMS:** Microsoft SQL Server  
-**Connection:** `pyodbc` + ODBC Driver 18 for SQL Server
-
-The documentation submitted by the student is in [`README.pdf`](README.pdf). This file summarizes what that document says, maps the implementation to the official requirements, and adds my observations after reading the code.
+**Context:** Databases course project, Part II  
+**Stack:** Python, SQL Server, pyodbc, pandas, Rich
 
 ---
 
-## What the student's documentation says
+## Overview
 
-The documentation (`README.pdf`) describes a console program that works with the `FabricaPiese` database from Part I, hosted on SQL Server. The connection uses `pyodbc`.
+FabricaPiese models the cycle of a factory that produces profiled rails, linear carriages, and related components: departments and staff, machines, production batches, quality inspections, distributors, and customer orders.
 
-From the main menu, the user can:
+This repository contains the Part II application. It uses the `FabricaPiese` database designed in Part I and adds a Python layer for querying, inserting, updating, and deleting data, with input validation, a multi-step transaction, and CSV reporting.
 
-1. display uninspected production batches;
-2. show salary statistics by department, above a given average salary;
-3. list distributors filtered by order status and order value;
-4. add a quality inspection;
-5. update the status of a machine;
-6. delete the inspection of a batch;
-7. place an order;
-8. generate a sales report in CSV format.
+The interface is a terminal menu. Results are rendered as formatted tables.
 
-The tables used by the application are: `Piese`, `Loturi_Productie`, `Inspectii_Calitate`, `Angajati`, `Departamente`, `Masinarii`, `Distribuitori`, `Comenzi`, and `Detalii_Comanda`.
+---
 
-### Code structure, according to the documentation
+## Features
 
-| File | Role |
+| Area | Capability |
 | --- | --- |
-| `main.py` | menu, input reading, and result display |
-| `db.py` | database connection |
-| `queries.py` | read queries |
-| `dml.py` | modification operations, validations, and the transaction |
-| `analytics.py` | data processing with pandas |
+| Production | List batches that have not yet been inspected |
+| Human resources | Salary statistics by department, filtered by a minimum average salary |
+| Sales | Distributors filtered by order status and minimum order value |
+| Quality | Register a quality inspection for a production batch |
+| Maintenance | Update the operational state of a machine |
+| Quality | Delete the inspection associated with a batch |
+| Sales | Place a new order and decrease stock in a single transaction |
+| Analytics | Build a sales report by part and export it to CSV |
 
-### Validations and transaction, according to the documentation
+Accepted values used by the application:
 
-Before modifying the database, the application checks the type and values entered: positive IDs, date format, and allowed values for result and status. For inspections, it also checks that the batch exists and has not already been inspected, that scrap does not exceed the produced quantity, that the date is not earlier than production, and that the selected employee is an engineer. Values are sent to SQL as parameters.
+- Order status: `Noua`, `In procesare`, `Livrata`, `Anulata`
+- Machine state: `Activa`, `Mentenanta`, `Defect`
+- Inspection result: `Admis`, `Respins`
 
-Placing an order is done in a single transaction: the order is created, the details are added, and stock is decreased. If a problem occurs, for example insufficient stock, a `rollback` is performed and nothing is left half-saved.
+---
 
-### Error handling, according to the documentation
+## Architecture
 
-The application handles validation errors (`ValueError`), database errors (`pyodbc.Error`), and unexpected errors separately. In each case a message is displayed, and the user can return to the menu without the program stopping.
+The code is split by responsibility:
 
-### The report, according to the documentation
+| Module | Responsibility |
+| --- | --- |
+| `main.py` | Menu loop, input helpers, table rendering, and error display |
+| `db.py` | Reusable SQL Server connection factory |
+| `queries.py` | Read-only queries |
+| `dml.py` | Insert, update, delete, validation, and the order transaction |
+| `analytics.py` | pandas aggregation and CSV export |
 
-The report is calculated from orders that are not cancelled. For each part it contains the number of orders, quantity sold, total value, average price per order line, and share of revenue. The result is saved in `raport.csv`.
-
-### Running the project, according to the documentation
-
-Python, SQL Server with the Part I database, and ODBC Driver 18 for SQL Server are required. The server name is changed in `db.py`, in the `SERVER` variable.
+Each database operation opens a connection, runs parameterized SQL, and closes the cursor and connection in a `finally` block.
 
 ```text
+User input
+    -> validation in Python
+        -> parameterized SQL
+            -> SQL Server (FabricaPiese)
+                -> optional pandas processing
+                    -> console tables / raport.csv
+```
+
+---
+
+## Database
+
+The application works against the `FabricaPiese` schema. The tables used by the Python menu are:
+
+- `Departamente`, `Angajati`
+- `Masinarii`
+- `Piese`, `Loturi_Productie`, `Inspectii_Calitate`
+- `Distribuitori`, `Comenzi`, `Detalii_Comanda`
+
+Relevant relationships:
+
+- A department has many employees and many machines
+- A part has many production batches
+- A batch has at most one quality inspection
+- A distributor has many orders
+- An order contains many parts through `Detalii_Comanda`
+
+The Part I scripts also define `Furnizori`, `Materii_Prime`, and `Consum_Materiale`. Those tables belong to the full schema and are included in `sql/`.
+
+SQL scripts:
+
+| File | Purpose |
+| --- | --- |
+| `sql/01_DDL.sql` | Create the database and tables |
+| `sql/02_DML.sql` | Insert sample data |
+| `sql/03_Functionality.sql` | Part I SQL requirements |
+| `sql/WIPE.sql` | Drop the database if it must be rebuilt |
+
+---
+
+## Data access
+
+Queries and DML statements use bound parameters (`?`) rather than string concatenation.
+
+Read operations include joins, outer joins, grouping, aggregation, filtering, and sorting:
+
+1. Uninspected batches: `Loturi_Productie` joined to `Piese`, left-joined to `Inspectii_Calitate`
+2. Department salary statistics: count, min, average, and max salary, with a `HAVING` threshold
+3. Distributors: order count and total value for a given status and minimum amount
+
+Write operations:
+
+- `INSERT` into `Inspectii_Calitate`
+- `UPDATE` of `Masinarii.stare`
+- `DELETE` from `Inspectii_Calitate`
+- Order placement across `Comenzi`, `Detalii_Comanda`, and `Piese`
+
+---
+
+## Validation
+
+Values are checked in Python before they are sent to SQL Server. The database remains the final integrity layer through primary keys, foreign keys, `CHECK`, `UNIQUE`, and `NOT NULL` constraints.
+
+Typical checks:
+
+- Identifiers are positive integers
+- Dates use the `YYYY-MM-DD` format
+- Inspection result and machine state belong to the allowed sets
+- Scrap quantity cannot exceed the produced quantity
+- Inspection date cannot precede the production date
+- The selected employee must exist and have the `Inginer` role
+- A batch cannot receive a second inspection
+- An order must contain at least one product, with no duplicate parts
+- Requested quantity cannot exceed available stock
+
+---
+
+## Transaction
+
+Placing an order is implemented as one transaction:
+
+1. Create the order and read the generated `id_comanda`
+2. Insert each order line with the catalog price
+3. Decrease `Piese.stoc_disponibil`
+
+If every step succeeds, the connection commits. If any step fails, for example because stock is insufficient, the connection rolls back and no partial order remains.
+
+---
+
+## Reporting
+
+Option 8 loads non-cancelled order lines into pandas and produces a sales report by part:
+
+- number of orders
+- quantity sold
+- total value
+- average unit price
+- share of total revenue
+
+The report is printed in the console and written to `raport.csv`.
+
+Example output:
+
+```csv
+cod_piesa,nume_piesa,numar_comenzi,cantitate_vanduta,valoare_totala,pret_mediu,pondere_venit_pct
+R1851-323-10,Sanie Liniara cu Role FNS Marimea 35,2,50,21000.0,420.0,24.42
+R1605-204-31,Sina Profilata cu Bile SNS Marimea 25,4,77,18715.0,243.75,21.76
+R1651-214-20,Sanie Liniara cu Bile FNS Marimea 25,3,93,18181.5,195.5,21.14
+```
+
+---
+
+## Error handling
+
+The menu distinguishes three cases:
+
+- `ValueError` for invalid input or failed business rules
+- `pyodbc.Error` for database errors
+- unexpected exceptions
+
+In each case a message is shown and the user can return to the menu.
+
+---
+
+## Requirements
+
+- Python 3
+- Microsoft SQL Server
+- ODBC Driver 18 for SQL Server
+- Windows authentication for the local SQL Server instance
+
+Python packages are listed in `requirements.txt`. The runtime dependencies used by the application are `pyodbc`, `pandas`, and `rich`.
+
+---
+
+## Setup
+
+1. Start SQL Server and install ODBC Driver 18 for SQL Server.
+2. Create and populate the database:
+
+```text
+sql/01_DDL.sql
+sql/02_DML.sql
+```
+
+If the database already exists and must be recreated, run `sql/WIPE.sql` first.
+
+3. Set the local server name in `db.py`:
+
+```python
+SERVER = r"BATTLESTATION"
+DATABASE = "FabricaPiese"
+```
+
+4. Install dependencies and start the application:
+
+```powershell
+python -m venv venv
+.\venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 python main.py
 ```
 
-### Use of AI tools, according to the documentation
+On Windows, `FabricaPiese.bat` can start the program after the virtual environment has been created.
 
-The student states that AI was used as support for console formatting with the `rich` library, for debugging, for `ValueError` messages, and for becoming familiar with the Python language.
-
----
-
-## What I think about the project
-
-For a first experience with Python, the project is well split into modules. The menu, connection, queries, modifications, and report live in separate files, so a reader can follow the flow without searching through a single script.
-
-The application uses the Part I database in a real way. The read queries reuse requirements already present in `03_Functionality.sql`: uninspected batches (requirement 7), salary statistics (requirement 4), and distributors by status and value (a parameterized version of requirement 9). That links the two parts of the project instead of inventing a second domain.
-
-The validations in `dml.py` go beyond copying a `CHECK` into Python. For an inspection, the code checks that the batch exists, that the inspection is unique, that the employee is an engineer, that scrap does not exceed the produced quantity, and that the inspection date is not earlier than the production date. For an order, it checks the distributor, that the part exists, stock, and duplicates in the product list. Values enter SQL through `?` parameters, not through string concatenation.
-
-The order-placement transaction is exactly the example from the requirements: create the order, add details, update stock, then `commit` or `rollback`. `OUTPUT INSERTED.id_comanda` is a suitable choice for SQL Server, because it retrieves the new ID without a second `SELECT`.
-
-The pandas report does not copy an entire table. It filters out cancelled orders, computes line value, groups by part, and adds each part's share of total revenue. The `raport.csv` file in the repository is an already generated example.
-
-A few practical notes, useful when running or presenting the project:
-
-- The official requirements mention PostgreSQL and `psycopg2`, but the connection section says **any SQL DB**. The implementation uses SQL Server and `pyodbc`, which matches the Part I database. The correct placeholder here is `?`, not `%s`.
-- In `db.py`, the server is set to `BATTLESTATION`, the database to `FabricaPiese`, and authentication is Windows (`Trusted_Connection=yes`). On another computer, the `SERVER` variable must be changed.
-- `requirements.txt` is a full freeze, including indirect dependencies (`numpy`, `Pygments`, `markdown-it-py`, and others). For running the app, the essential packages are `pyodbc`, `pandas`, and `rich`.
-- `FabricaPiese.bat` starts `venv\Scripts\python.exe`. This repository does **not** include the `venv` folder; it must be created locally.
-- The connection is opened and closed on every operation, inside `try` / `finally`. That matches the requirement to close resources.
-- The menu uses `rich` for tables and panels. The student's documentation explicitly mentions AI help for this formatting.
-- The application works with 9 of the 12 tables. `Furnizori`, `Materii_Prime`, and `Consum_Materiale` remain in the Part I schema, but they are not used in the Python menu. The requirements ask for real use of several tables and relationships, not of every table.
-
----
-
-## Mapping to the official requirements
-
-The Part II requirements ask for a Python application that reads, inserts, and modifies data, validates input, uses at least one transaction, processes the data, and exports a report.
-
-| Requirement | How it is covered |
-| --- | --- |
-| Integration with Part I | The same `FabricaPiese` database; queries taken from SQL requirements 4, 7, and 9 |
-| Python – SQL connection | `get_connection()` in `db.py`; connections and cursors are closed in `finally` |
-| Reading data | Three queries with `JOIN`, `LEFT JOIN`, aggregates, `GROUP BY`, `HAVING`, `ORDER BY` |
-| Parameterized query | Salary statistics (1 parameter) and distributors (2 parameters) |
-| DML | Inspection `INSERT`, machine status `UPDATE`, inspection `DELETE`, plus the inserts inside the transaction |
-| Validation in Python | IDs, dates, allowed values, existence of referenced entities, domain rules |
-| Transaction | Order placement: `Comenzi` + `Detalii_Comanda` + stock decrease in `Piese` |
-| pandas / analysis | Sales report by part, from non-cancelled orders |
-| Export | `raport.csv`, with aggregated and calculated data |
-| Error handling | `ValueError`, `pyodbc.Error`, and unexpected exceptions; the menu continues |
-| Deliverables | Python code, `requirements.txt`, `raport.csv`, documentation (`README.pdf`) |
-
-The official deliverables are: Python code, `requirements.txt`, a CSV report, and short documentation. The repository also includes the Part I SQL scripts so the database can be recreated.
+The sample data includes eight production batches and seven inspections, so batch 8 appears as uninspected.
 
 ---
 
@@ -127,7 +235,6 @@ FabricaPiese-BD-Partea-2/
 ├── requirements.txt
 ├── FabricaPiese.bat
 ├── raport.csv
-├── README.pdf
 ├── README.md
 └── sql/
     ├── 01_DDL.sql
@@ -136,60 +243,8 @@ FabricaPiese-BD-Partea-2/
     └── WIPE.sql
 ```
 
-The scripts in `sql/` belong to Part I. `01_DDL.sql` creates the database, `02_DML.sql` populates it, `03_Functionality.sql` contains the 10 SQL requirements, and `WIPE.sql` drops the database if it needs to be recreated.
-
 ---
 
-## Application menu
+## License
 
-| Option | Action | Type |
-| --- | --- | --- |
-| 1 | Uninspected production batches | `SELECT` + `LEFT JOIN` |
-| 2 | Salary statistics by department | parameterized `SELECT`, `GROUP BY` / `HAVING` |
-| 3 | Distributors by status and minimum value | parameterized `SELECT`, `JOIN` + aggregation |
-| 4 | Add a quality inspection | `INSERT` + validations |
-| 5 | Update a machine status | `UPDATE` + validations |
-| 6 | Delete a batch inspection | `DELETE` |
-| 7 | Place a new order | `commit` / `rollback` transaction |
-| 8 | Generate a sales report | pandas + CSV export |
-| 0 | Exit | |
-
-Accepted order statuses are `Noua`, `In procesare`, `Livrata`, and `Anulata`. Accepted machine states are `Activa`, `Mentenanta`, and `Defect`. An inspection result can be `Admis` or `Respins`.
-
----
-
-## Preparing the database
-
-1. SQL Server must be running, and ODBC Driver 18 for SQL Server must be installed.
-2. In SSMS or `sqlcmd`, run in order:
-   - `sql/01_DDL.sql`
-   - `sql/02_DML.sql`
-3. If the database already exists and must be rebuilt, run `sql/WIPE.sql` first.
-4. In `db.py`, change `SERVER` if the local instance is not named `BATTLESTATION`.
-
-The test data in `02_DML.sql` includes 8 production batches and 7 inspections, so batch 8 appears under option 1 as uninspected.
-
----
-
-## Running the application
-
-```powershell
-python -m venv venv
-.\venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-python main.py
-```
-
-On Windows, `FabricaPiese.bat` can also be used after `venv` exists in the same folder.
-
-After option 8, the report is displayed in the console and saved to `raport.csv`.
-
----
-
-## Notes about this repository
-
-- The Python code, `requirements.txt`, `FabricaPiese.bat`, `raport.csv`, and `README.pdf` were copied from the student's project without modifications.
-- The SQL scripts were copied from Part I so the application can be prepared from scratch.
-- The `venv` folder and `__pycache__` files are not uploaded to GitHub.
-- This README (`README.md`) was written by Grok for GitHub. The student's official documentation remains `README.pdf`.
-- The repository was created and the project was uploaded to GitHub by Grok.
+This repository is a course project published for portfolio use.
