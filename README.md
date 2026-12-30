@@ -1,121 +1,121 @@
-# FabricaPiese — Proiect Baze de Date, Partea a II-a
+# FabricaPiese — Databases Project, Part II
 
-> **Atentie.** Acest README este facut de **Grok**. Grok a analizat proiectul, documentatia si cerintele, a creat acest repository pe GitHub, a copiat codul si a facut `git push`. Folderul original al proiectului de pe calculator **nu a fost modificat**.
+> **Note.** This README was written by **Grok**. Grok analyzed the project, the documentation, and the requirements, created this GitHub repository, copied the code, and ran `git push`. The original project folder on the computer was left unchanged.
 
-Proiect realizat pentru disciplina **Baze de date**. Aceasta este **prima experienta a autorului cu Python**.
+This project was made for the **Databases** course. It is the author's **first experience with Python**.
 
-**Autor:** Oniga Alin Nicolae  
-**Tema:** utilizarea bazei de date `FabricaPiese` din Python  
-**SGBD:** Microsoft SQL Server  
-**Conexiune:** `pyodbc` + ODBC Driver 18 for SQL Server
+**Author:** Oniga Alin Nicolae  
+**Topic:** using the `FabricaPiese` database from Python  
+**DBMS:** Microsoft SQL Server  
+**Connection:** `pyodbc` + ODBC Driver 18 for SQL Server
 
-Documentatia predata de student este in [`README.pdf`](README.pdf). Acest fisier rezuma ce scrie acolo, leaga implementarea de cerintele oficiale si adauga observatiile mele dupa citirea codului.
+The documentation submitted by the student is in [`README.pdf`](README.pdf). This file summarizes what that document says, maps the implementation to the official requirements, and adds my observations after reading the code.
 
 ---
 
-## Ce scrie in documentatia studentului
+## What the student's documentation says
 
-Documentatia (`README.pdf`) descrie un program de consola care lucreaza cu baza de date `FabricaPiese` din Partea I, aflata pe SQL Server. Conexiunea se face cu `pyodbc`.
+The documentation (`README.pdf`) describes a console program that works with the `FabricaPiese` database from Part I, hosted on SQL Server. The connection uses `pyodbc`.
 
-Din meniul principal se pot face:
+From the main menu, the user can:
 
-1. afisarea loturilor de productie neinspectate;
-2. statistici salariale pe departamente, peste un salariu mediu dat;
-3. distribuitorii filtrati dupa status si valoarea comenzilor;
-4. adaugarea unei inspectii de calitate;
-5. actualizarea starii unei masinarii;
-6. stergerea inspectiei unui lot;
-7. plasarea unei comenzi;
-8. generarea unui raport de vanzari in format CSV.
+1. display uninspected production batches;
+2. show salary statistics by department, above a given average salary;
+3. list distributors filtered by order status and order value;
+4. add a quality inspection;
+5. update the status of a machine;
+6. delete the inspection of a batch;
+7. place an order;
+8. generate a sales report in CSV format.
 
-Tabelele folosite de aplicatie sunt: `Piese`, `Loturi_Productie`, `Inspectii_Calitate`, `Angajati`, `Departamente`, `Masinarii`, `Distribuitori`, `Comenzi` si `Detalii_Comanda`.
+The tables used by the application are: `Piese`, `Loturi_Productie`, `Inspectii_Calitate`, `Angajati`, `Departamente`, `Masinarii`, `Distribuitori`, `Comenzi`, and `Detalii_Comanda`.
 
-### Structura codului, dupa documentatie
+### Code structure, according to the documentation
 
-| Fisier | Rol |
+| File | Role |
 | --- | --- |
-| `main.py` | meniul, citirea datelor si afisarea rezultatelor |
-| `db.py` | conexiunea la baza de date |
-| `queries.py` | interogarile de consultare |
-| `dml.py` | operatiile de modificare, validarile si tranzactia |
-| `analytics.py` | prelucrarea datelor cu pandas |
+| `main.py` | menu, input reading, and result display |
+| `db.py` | database connection |
+| `queries.py` | read queries |
+| `dml.py` | modification operations, validations, and the transaction |
+| `analytics.py` | data processing with pandas |
 
-### Validari si tranzactie, dupa documentatie
+### Validations and transaction, according to the documentation
 
-Inainte de a modifica baza de date, aplicatia verifica tipul si valorile introduse: ID-uri pozitive, formatul datei si valorile permise pentru rezultat si stare. La inspectii se verifica si ca lotul exista si nu a fost deja inspectat, ca rebuturile nu depasesc cantitatea produsa, ca data nu este inaintea productiei si ca angajatul ales este inginer. Valorile sunt trimise catre SQL ca parametri.
+Before modifying the database, the application checks the type and values entered: positive IDs, date format, and allowed values for result and status. For inspections, it also checks that the batch exists and has not already been inspected, that scrap does not exceed the produced quantity, that the date is not earlier than production, and that the selected employee is an engineer. Values are sent to SQL as parameters.
 
-Plasarea unei comenzi este facuta intr-o singura tranzactie: se creeaza comanda, se adauga detaliile si se scade stocul. Daca apare o problema, de exemplu stoc insuficient, se face `rollback` si nu ramane nimic salvat pe jumatate.
+Placing an order is done in a single transaction: the order is created, the details are added, and stock is decreased. If a problem occurs, for example insufficient stock, a `rollback` is performed and nothing is left half-saved.
 
-### Tratarea erorilor, dupa documentatie
+### Error handling, according to the documentation
 
-Aplicatia trateaza separat erorile de validare (`ValueError`), erorile venite din baza de date (`pyodbc.Error`) si erorile neasteptate. In fiecare caz se afiseaza un mesaj, iar utilizatorul se poate intoarce in meniu fara ca programul sa se opreasca.
+The application handles validation errors (`ValueError`), database errors (`pyodbc.Error`), and unexpected errors separately. In each case a message is displayed, and the user can return to the menu without the program stopping.
 
-### Raportul, dupa documentatie
+### The report, according to the documentation
 
-Raportul se calculeaza din comenzile care nu sunt anulate. Pentru fiecare piesa contine numarul de comenzi, cantitatea vanduta, valoarea totala, pretul mediu pe linie de comanda si ponderea in venit. Rezultatul este salvat in `raport.csv`.
+The report is calculated from orders that are not cancelled. For each part it contains the number of orders, quantity sold, total value, average price per order line, and share of revenue. The result is saved in `raport.csv`.
 
-### Rulare, dupa documentatie
+### Running the project, according to the documentation
 
-Sunt necesare Python, SQL Server cu baza de date din Partea I si driverul ODBC Driver 18 for SQL Server. Numele serverului se modifica in `db.py`, in variabila `SERVER`.
+Python, SQL Server with the Part I database, and ODBC Driver 18 for SQL Server are required. The server name is changed in `db.py`, in the `SERVER` variable.
 
 ```text
 pip install -r requirements.txt
 python main.py
 ```
 
-### Utilizarea instrumentelor AI, dupa documentatie
+### Use of AI tools, according to the documentation
 
-Studentul declara ca a folosit AI ca suport pentru formatarea consolei cu biblioteca `rich`, pentru debugging, pentru mesajele erorilor de tip `ValueError` si pentru a se familiariza cu limbajul Python.
-
----
-
-## Ce cred eu despre proiect
-
-Pentru o prima experienta cu Python, proiectul este bine impartit pe module. Meniul, conexiunea, interogarile, modificarile si raportul stau in fisiere separate, iar un cititor poate urmari fluxul fara sa caute totul intr-un singur script.
-
-Aplicatia foloseste in mod real baza din Partea I. Interogarile de consultare reiau cerinte deja existente in `03_Functionality.sql`: loturile neinspectate (cerinta 7), statisticile salariale (cerinta 4) si distribuitorii dupa status si valoare (varianta parametrizata a cerintei 9). Asta leaga cele doua parti ale proiectului, in loc sa inventeze un al doilea domeniu.
-
-Validarile din `dml.py` merg dincolo de un `CHECK` copiat in Python. La inspectie se verifica existenta lotului, unicitatea inspectiei, rolul de inginer, numarul de rebuturi fata de cantitatea produsa si data inspectiei fata de data productiei. La comanda se verifica distribuitorul, existenta piesei, stocul si duplicatele din lista de produse. Valorile intra in SQL prin parametri `?`, nu prin concatenare de stringuri.
-
-Tranzactia de plasare a comenzii este exact exemplul din cerinte: creare comanda, adaugare detalii, actualizare stoc, apoi `commit` sau `rollback`. `OUTPUT INSERTED.id_comanda` este o alegere potrivita pentru SQL Server, ca sa se obtina ID-ul nou fara un al doilea `SELECT`.
-
-Raportul pandas nu copiaza un tabel intreg. Filtreaza comenzile anulate, calculeaza valoarea pe linie, grupeaza pe piesa si adauga ponderea in venitul total. Fisierul `raport.csv` din repository este un exemplu deja generat.
-
-Cateva observatii practice, utile la rulare sau la prezentare:
-
-- Cerintele oficiale mentioneaza PostgreSQL si `psycopg2`, dar sectiunea de conectare spune **Orice SQL DB**. Implementarea foloseste SQL Server si `pyodbc`, in acord cu baza din Partea I. Placeholder-ul corect aici este `?`, nu `%s`.
-- In `db.py`, serverul este setat la `BATTLESTATION`, baza la `FabricaPiese`, iar autentificarea este Windows (`Trusted_Connection=yes`). Pe alt calculator trebuie schimbata variabila `SERVER`.
-- `requirements.txt` este un freeze complet, inclusiv dependente indirecte (`numpy`, `Pygments`, `markdown-it-py` etc.). Pentru rulare sunt esentiale `pyodbc`, `pandas` si `rich`.
-- `FabricaPiese.bat` porneste `venv\Scripts\python.exe`. In acest repository **nu** este inclus folderul `venv`; el trebuie creat local.
-- Conexiunea se deschide si se inchide la fiecare operatie, in `try` / `finally`. Asta respecta cerinta de inchidere a resurselor.
-- Meniul foloseste `rich` pentru tabele si panouri. Documentatia studentului mentioneaza explicit ajutorul AI la aceasta formatare.
-- Aplicatia lucreaza cu 9 din cele 12 tabele. `Furnizori`, `Materii_Prime` si `Consum_Materiale` raman in schema din Partea I, dar nu sunt folosite in meniul Python. Cerintele cer folosirea reala a mai multor tabele si relatii, nu a tuturor.
+The student states that AI was used as support for console formatting with the `rich` library, for debugging, for `ValueError` messages, and for becoming familiar with the Python language.
 
 ---
 
-## Legatura cu cerintele oficiale
+## What I think about the project
 
-Cerintele Partii a II-a cer o aplicatie Python care consulta, introduce si modifica date, valideaza intrarile, foloseste cel putin o tranzactie, prelucreaza datele si exporta un raport.
+For a first experience with Python, the project is well split into modules. The menu, connection, queries, modifications, and report live in separate files, so a reader can follow the flow without searching through a single script.
 
-| Cerinta | Cum este acoperita |
+The application uses the Part I database in a real way. The read queries reuse requirements already present in `03_Functionality.sql`: uninspected batches (requirement 7), salary statistics (requirement 4), and distributors by status and value (a parameterized version of requirement 9). That links the two parts of the project instead of inventing a second domain.
+
+The validations in `dml.py` go beyond copying a `CHECK` into Python. For an inspection, the code checks that the batch exists, that the inspection is unique, that the employee is an engineer, that scrap does not exceed the produced quantity, and that the inspection date is not earlier than the production date. For an order, it checks the distributor, that the part exists, stock, and duplicates in the product list. Values enter SQL through `?` parameters, not through string concatenation.
+
+The order-placement transaction is exactly the example from the requirements: create the order, add details, update stock, then `commit` or `rollback`. `OUTPUT INSERTED.id_comanda` is a suitable choice for SQL Server, because it retrieves the new ID without a second `SELECT`.
+
+The pandas report does not copy an entire table. It filters out cancelled orders, computes line value, groups by part, and adds each part's share of total revenue. The `raport.csv` file in the repository is an already generated example.
+
+A few practical notes, useful when running or presenting the project:
+
+- The official requirements mention PostgreSQL and `psycopg2`, but the connection section says **any SQL DB**. The implementation uses SQL Server and `pyodbc`, which matches the Part I database. The correct placeholder here is `?`, not `%s`.
+- In `db.py`, the server is set to `BATTLESTATION`, the database to `FabricaPiese`, and authentication is Windows (`Trusted_Connection=yes`). On another computer, the `SERVER` variable must be changed.
+- `requirements.txt` is a full freeze, including indirect dependencies (`numpy`, `Pygments`, `markdown-it-py`, and others). For running the app, the essential packages are `pyodbc`, `pandas`, and `rich`.
+- `FabricaPiese.bat` starts `venv\Scripts\python.exe`. This repository does **not** include the `venv` folder; it must be created locally.
+- The connection is opened and closed on every operation, inside `try` / `finally`. That matches the requirement to close resources.
+- The menu uses `rich` for tables and panels. The student's documentation explicitly mentions AI help for this formatting.
+- The application works with 9 of the 12 tables. `Furnizori`, `Materii_Prime`, and `Consum_Materiale` remain in the Part I schema, but they are not used in the Python menu. The requirements ask for real use of several tables and relationships, not of every table.
+
+---
+
+## Mapping to the official requirements
+
+The Part II requirements ask for a Python application that reads, inserts, and modifies data, validates input, uses at least one transaction, processes the data, and exports a report.
+
+| Requirement | How it is covered |
 | --- | --- |
-| Integrarea cu Partea I | Aceeasi baza `FabricaPiese`; interogari preluate din cerintele SQL 4, 7 si 9 |
-| Conectare Python – SQL | `get_connection()` in `db.py`; conexiunile si cursoarele se inchid in `finally` |
-| Consultarea datelor | Trei interogari cu `JOIN`, `LEFT JOIN`, agregari, `GROUP BY`, `HAVING`, `ORDER BY` |
-| Interogare parametrizata | Statisticile salariale (1 parametru) si distribuitorii (2 parametri) |
-| DML | `INSERT` inspectie, `UPDATE` stare masinarie, `DELETE` inspectie, plus insert-urile din tranzactie |
-| Validare in Python | ID-uri, date, valori permise, existenta entitatilor, reguli de domeniu |
-| Tranzactie | Plasarea comenzii: `Comenzi` + `Detalii_Comanda` + scaderea stocului din `Piese` |
-| pandas / analiza | Raport de vanzari pe piese, din comenzile neanulate |
-| Export | `raport.csv`, cu date agregate si calculate |
-| Tratarea erorilor | `ValueError`, `pyodbc.Error` si exceptii neasteptate; meniul continua |
-| Livrabile | Cod Python, `requirements.txt`, `raport.csv`, documentatie (`README.pdf`) |
+| Integration with Part I | The same `FabricaPiese` database; queries taken from SQL requirements 4, 7, and 9 |
+| Python – SQL connection | `get_connection()` in `db.py`; connections and cursors are closed in `finally` |
+| Reading data | Three queries with `JOIN`, `LEFT JOIN`, aggregates, `GROUP BY`, `HAVING`, `ORDER BY` |
+| Parameterized query | Salary statistics (1 parameter) and distributors (2 parameters) |
+| DML | Inspection `INSERT`, machine status `UPDATE`, inspection `DELETE`, plus the inserts inside the transaction |
+| Validation in Python | IDs, dates, allowed values, existence of referenced entities, domain rules |
+| Transaction | Order placement: `Comenzi` + `Detalii_Comanda` + stock decrease in `Piese` |
+| pandas / analysis | Sales report by part, from non-cancelled orders |
+| Export | `raport.csv`, with aggregated and calculated data |
+| Error handling | `ValueError`, `pyodbc.Error`, and unexpected exceptions; the menu continues |
+| Deliverables | Python code, `requirements.txt`, `raport.csv`, documentation (`README.pdf`) |
 
-Livrabilele cerute oficial sunt: cod Python, `requirements.txt`, un raport CSV si o documentatie scurta. In repository se afla si scripturile SQL din Partea I, ca baza sa poata fi recreata.
+The official deliverables are: Python code, `requirements.txt`, a CSV report, and short documentation. The repository also includes the Part I SQL scripts so the database can be recreated.
 
 ---
 
-## Structura repository-ului
+## Repository structure
 
 ```text
 FabricaPiese-BD-Partea-2/
@@ -136,42 +136,42 @@ FabricaPiese-BD-Partea-2/
     └── WIPE.sql
 ```
 
-Scripturile din `sql/` apartin Partii I. `01_DDL.sql` creeaza baza, `02_DML.sql` o populeaza, `03_Functionality.sql` contine cele 10 cerinte SQL, iar `WIPE.sql` sterge baza daca trebuie recreata.
+The scripts in `sql/` belong to Part I. `01_DDL.sql` creates the database, `02_DML.sql` populates it, `03_Functionality.sql` contains the 10 SQL requirements, and `WIPE.sql` drops the database if it needs to be recreated.
 
 ---
 
-## Meniul aplicatiei
+## Application menu
 
-| Optiune | Actiune | Tip |
+| Option | Action | Type |
 | --- | --- | --- |
-| 1 | Loturi de productie neinspectate | `SELECT` + `LEFT JOIN` |
-| 2 | Statistici salariale pe departamente | `SELECT` parametrizat, `GROUP BY` / `HAVING` |
-| 3 | Distribuitori dupa status si valoare minima | `SELECT` parametrizat, `JOIN` + agregare |
-| 4 | Adauga inspectie de calitate | `INSERT` + validari |
-| 5 | Actualizeaza starea unei masinarii | `UPDATE` + validari |
-| 6 | Sterge inspectia unui lot | `DELETE` |
-| 7 | Plaseaza o comanda noua | tranzactie `commit` / `rollback` |
-| 8 | Genereaza raport vanzari | pandas + export CSV |
-| 0 | Iesire | |
+| 1 | Uninspected production batches | `SELECT` + `LEFT JOIN` |
+| 2 | Salary statistics by department | parameterized `SELECT`, `GROUP BY` / `HAVING` |
+| 3 | Distributors by status and minimum value | parameterized `SELECT`, `JOIN` + aggregation |
+| 4 | Add a quality inspection | `INSERT` + validations |
+| 5 | Update a machine status | `UPDATE` + validations |
+| 6 | Delete a batch inspection | `DELETE` |
+| 7 | Place a new order | `commit` / `rollback` transaction |
+| 8 | Generate a sales report | pandas + CSV export |
+| 0 | Exit | |
 
-Statusurile acceptate pentru comenzi sunt `Noua`, `In procesare`, `Livrata` si `Anulata`. Starile acceptate pentru masinarii sunt `Activa`, `Mentenanta` si `Defect`. Rezultatul unei inspectii poate fi `Admis` sau `Respins`.
+Accepted order statuses are `Noua`, `In procesare`, `Livrata`, and `Anulata`. Accepted machine states are `Activa`, `Mentenanta`, and `Defect`. An inspection result can be `Admis` or `Respins`.
 
 ---
 
-## Pregatirea bazei de date
+## Preparing the database
 
-1. SQL Server trebuie sa ruleze, iar ODBC Driver 18 for SQL Server trebuie instalat.
-2. In SSMS sau `sqlcmd`, ruleaza in ordine:
+1. SQL Server must be running, and ODBC Driver 18 for SQL Server must be installed.
+2. In SSMS or `sqlcmd`, run in order:
    - `sql/01_DDL.sql`
    - `sql/02_DML.sql`
-3. Daca baza exista deja si trebuie refacuta, ruleaza intai `sql/WIPE.sql`.
-4. In `db.py`, schimba `SERVER` daca instanta locala nu se numeste `BATTLESTATION`.
+3. If the database already exists and must be rebuilt, run `sql/WIPE.sql` first.
+4. In `db.py`, change `SERVER` if the local instance is not named `BATTLESTATION`.
 
-Datele de test din `02_DML.sql` includ 8 loturi de productie si 7 inspectii, deci lotul 8 apare la optiunea 1 ca neinspectat.
+The test data in `02_DML.sql` includes 8 production batches and 7 inspections, so batch 8 appears under option 1 as uninspected.
 
 ---
 
-## Rulare
+## Running the application
 
 ```powershell
 python -m venv venv
@@ -180,16 +180,16 @@ pip install -r requirements.txt
 python main.py
 ```
 
-Pe Windows se poate folosi si `FabricaPiese.bat`, dupa ce exista `venv` in acelasi folder.
+On Windows, `FabricaPiese.bat` can also be used after `venv` exists in the same folder.
 
-Dupa optiunea 8, raportul se afiseaza in consola si se salveaza in `raport.csv`.
+After option 8, the report is displayed in the console and saved to `raport.csv`.
 
 ---
 
-## Observatii despre repository
+## Notes about this repository
 
-- Codul Python, `requirements.txt`, `FabricaPiese.bat`, `raport.csv` si `README.pdf` sunt copiate din proiectul studentului, fara modificari.
-- Scripturile SQL sunt copiate din Partea I, ca aplicatia sa poata fi pregatita de la zero.
-- Folderul `venv` si fisierele `__pycache__` nu sunt urcate pe GitHub.
-- README-ul acesta (`README.md`) este scris de Grok pentru GitHub. Documentatia oficiala a studentului ramane `README.pdf`.
-- Repository-ul a fost creat si proiectul a fost urcat pe GitHub de Grok.
+- The Python code, `requirements.txt`, `FabricaPiese.bat`, `raport.csv`, and `README.pdf` were copied from the student's project without modifications.
+- The SQL scripts were copied from Part I so the application can be prepared from scratch.
+- The `venv` folder and `__pycache__` files are not uploaded to GitHub.
+- This README (`README.md`) was written by Grok for GitHub. The student's official documentation remains `README.pdf`.
+- The repository was created and the project was uploaded to GitHub by Grok.
